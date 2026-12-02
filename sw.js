@@ -1,5 +1,5 @@
 const CACHE_NAME = 'ct-arena-offline-v4';
-const APP_SHELL = ['./', './index.html', './painel.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './ct-arena-logo.jpg'];
+const APP_SHELL = ['./', './index.html', './painel.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './ct-arena-logo.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
