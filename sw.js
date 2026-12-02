@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ct-arena-offline-v6';
+const CACHE_NAME = 'ct-arena-offline-v9';
 const APP_SHELL = ['./', './index.html', './painel.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './ct-arena-logo.png'];
 
 self.addEventListener('install', event => {
