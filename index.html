@@ -117,7 +117,7 @@ main{max-width:1500px;margin:auto;padding:24px clamp(14px,3vw,34px) 100px}.toolb
 <div class="modalback" id="backupModal"><div class="modal"><div class="modalhead"><h3>Restaurar backup</h3><button class="x" onclick="closeModal('backupModal')">×</button></div><input type="file" id="backupFile" accept="application/json"><div class="modalfoot"><button class="primary" onclick="restoreData()">Restaurar</button></div></div></div>
 <div class="modalback" id="syncModal"><div class="modal syncmodal">
  <div class="modalhead"><h3>Conectar ao telão</h3><button class="x" onclick="closeModal('syncModal')">×</button></div>
- <p class="smallnote">Entre com o usuário administrativo criado em Supabase → Authentication → Users. Seus dados continuam salvos localmente; a primeira sincronização envia uma cópia ao banco.</p>
+ <p class="smallnote">Entre com o usuário administrativo criado no Supabase. A primeira conexão envia uma cópia dos dados deste tablet somente se ainda não houver dados na nuvem. Se já houver registro, a operação será interrompida para evitar sobrescrita.</p>
  <div class="field"><label>E-mail</label><input id="syncEmail" type="email" autocomplete="username" placeholder="E-mail do administrador"></div>
  <div class="field"><label>Senha</label><input id="syncPassword" type="password" autocomplete="current-password" placeholder="Senha do usuário do Supabase"></div>
  <div class="smallnote" id="syncFeedback" role="status"></div>
@@ -144,7 +144,14 @@ async function loginAndUpload(){
  try{
   const {data:authData,error:authError}=await cloudClient.auth.signInWithPassword({email,password});
   if(authError)throw authError;
-  const {error}=await cloudClient.from('ct_arena_sync').upsert({id:1,data:db,updated_at:new Date().toISOString()},{onConflict:'id'});
+  // Primeira carga: nunca sobrescrever silenciosamente dados que já estejam na nuvem.
+  const {data:existing,error:checkError}=await cloudClient.from('ct_arena_sync').select('id').eq('id',1).maybeSingle();
+  if(checkError)throw checkError;
+  if(existing){
+   await cloudClient.auth.signOut();
+   throw new Error('Já existe um registro na nuvem. Para proteger os dados, a primeira carga foi interrompida. Peça ajuda antes de continuar.');
+  }
+  const {error}=await cloudClient.from('ct_arena_sync').insert({id:1,data:db,updated_at:new Date().toISOString()});
   if(error)throw error;
   localStorage.setItem(CLOUD_ENABLED_KEY,'1');
   syncStatus('Conectado • dados enviados ao telão','ok');
