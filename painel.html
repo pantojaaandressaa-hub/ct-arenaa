@@ -19,6 +19,34 @@ body:before,body:after{content:"";position:fixed;width:38vw;height:38vw;border:1
 .legend{height:12vh;min-height:70px;border:2px solid #31454a;border-radius:25px;background:#06100fcc;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:1vh 2.2vw;gap:1vw}.legenditem{display:flex;align-items:center;gap:.9vw;min-width:0}.swatch{width:3.5vw;height:3.5vw;max-width:58px;max-height:58px;border-radius:13px;flex:none}.swatch.g{background:var(--green)}.swatch.o{background:var(--orange)}.swatch.b{background:var(--blue)}.swatch.x{background:#9aa8b3}.legend strong{display:block;font-size:clamp(11px,1.35vw,21px);white-space:nowrap}.legend small{display:block;color:#b8c5c9;font-size:clamp(9px,1.1vw,17px);margin-top:.25em;white-space:nowrap}
 .demo{position:fixed;right:12px;bottom:8px;color:#ffffff66;font-size:10px;letter-spacing:.12em}
 @media(max-aspect-ratio:5/4){.shell{overflow:auto;height:auto;min-height:100vh}.top{grid-template-columns:1fr 1fr;height:auto}.heading{grid-column:1/-1;grid-row:2}.datetime{grid-column:2;grid-row:1}.cards{height:auto;grid-template-columns:repeat(2,1fr)}.card{min-height:280px}.legend{height:auto;grid-template-columns:repeat(2,1fr);padding:14px}.demo{position:static;text-align:center}}
+
+/* Ajuste para telão grande 16:9 (ex.: TV de 80 polegadas) */
+@media (min-aspect-ratio: 16/10) {
+ .shell{padding:1.8vh 1.6vw 1.6vh;gap:1.35vh}
+ .top{height:13vh;min-height:0;grid-template-columns:1.05fr 1.15fr 1fr;gap:1.1vw}
+ .brandlogo{width:6.8vw;height:6.8vw;max-width:108px;max-height:108px}
+ .brandname{font-size:clamp(25px,2.7vw,48px)}
+ .heading{padding:.8vh .7vw;border-radius:22px}
+ .heading strong{font-size:clamp(17px,2vw,34px)}
+ .datetime{font-size:clamp(12px,1.25vw,21px)}
+ .clock{font-size:clamp(28px,3vw,52px)}
+ .cards{height:56vh;grid-template-columns:repeat(5,minmax(0,1fr));gap:.75vw}
+ .card{border-radius:18px;padding:1.25vh .65vw 1.1vh}
+ .card h2{font-size:clamp(16px,1.75vw,29px);margin:.15vh 0 .7vh}
+ .symbol{height:8vh}
+ .symbol svg{width:clamp(34px,3.3vw,56px);height:clamp(34px,3.3vw,56px)}
+ .pill{font-size:clamp(11px,1.2vw,20px);padding:.58em .2em;border-radius:11px}
+ .times{font-size:clamp(13px,1.5vw,24px);margin:1.25vh 0 1vh}
+ .rule{margin-bottom:1vh}
+ .caption{font-size:clamp(10px,1.05vw,17px)}
+ .count{font-size:clamp(24px,2.7vw,45px);margin-top:.45vh}
+ .free .count{font-size:clamp(16px,1.6vw,26px)}
+ .legend{height:13vh;min-height:0;border-radius:20px;padding:.8vh 1.8vw;gap:.8vw}
+ .swatch{width:2.8vw;height:2.8vw;max-width:48px;max-height:48px;border-radius:10px}
+ .legend strong{font-size:clamp(10px,1.15vw,19px)}
+ .legend small{font-size:clamp(9px,.95vw,16px)}
+}
+
 </style></head>
 <body><main class="shell">
 <header class="top"><div class="brand"><img class="brandlogo" src="./ct-arena-logo.png" alt="Logo CT Arena"><div><div class="brandname">CT <span>ARENA</span></div><small>ESPORTE • VÔLEI • FUTEVÔLEI</small></div></div><div class="heading"><strong>STATUS DAS QUADRAS</strong><div class="live"><i class="dot"></i> AO VIVO</div></div><div class="datetime"><span id="date">TER, 01 DE DEZ</span><span class="clock" id="clock">19:25</span></div></header>
