@@ -31,6 +31,11 @@ main{max-width:1500px;margin:auto;padding:24px clamp(14px,3vw,34px) 100px}.toolb
 .floatcalc{position:fixed;right:20px;bottom:20px;z-index:10;width:min(340px,calc(100vw - 28px));background:#131d27;border:1px solid #3a5365;border-radius:16px;box-shadow:0 16px 55px #000b;overflow:hidden}.floathead{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#1b2a37;font-weight:800}.floatbody{padding:14px}.floatbody .field{margin-bottom:10px}.calcresult{background:#0b141b;border-radius:10px;padding:11px;display:flex;justify-content:space-between;margin-top:8px}.minimized{width:auto;min-width:55px;border-radius:50px}.minimized .floathead{padding:12px}.minimized .floatbody{display:none}.minimized .calc-title{display:none}
 .hidden{display:none!important}.smallnote{font-size:12px;color:var(--muted)}.pill{display:inline-block;padding:4px 8px;border-radius:6px;background:#202d39;color:#c8d6e1;font-size:11px}
 @media(max-width:650px){header{align-items:flex-start;flex-direction:column}.toolbar h2{font-size:22px}.floatcalc{right:12px;bottom:12px}}
+
+.syncbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 clamp(14px,3vw,34px);padding:8px 0;color:var(--muted);font-size:12px}
+.syncdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8a98a5;margin-right:5px}
+.syncdot.ok{background:#19d889}.syncdot.err{background:#ff555d}
+.syncmodal{max-width:460px}.syncmodal .field{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -38,6 +43,7 @@ main{max-width:1500px;margin:auto;padding:24px clamp(14px,3vw,34px) 100px}.toolb
  <div class="brand"><div class="logo">CT</div><div><h1>CT ARENA</h1><small>CONTROLE DE QUADRAS • VÔLEI E FUTEVÔLEI</small></div></div>
  <nav><button class="active" data-tab="home">Início</button><button data-tab="calculator">Calculadora</button><button data-tab="history">Histórico geral</button><button data-tab="names">Cadastro de nomes</button></nav>
 </header>
+<div class="syncbar"><span id="syncDot" class="syncdot"></span><span id="syncStatus">Dados salvos neste dispositivo</span><button class="ghost" style="padding:6px 10px;font-size:12px" onclick="openSyncModal()">☁ Conectar telão</button></div>
 <main>
 <section id="home">
  <div class="toolbar"><div><h2>Painel das quadras</h2><div class="muted">Acompanhamento das utilizações em tempo real</div></div><button class="blue-action" onclick="openUse()">＋ Abrir uma quadra</button></div>
@@ -109,15 +115,60 @@ main{max-width:1500px;margin:auto;padding:24px clamp(14px,3vw,34px) 100px}.toolb
  <div class="modalfoot"><button class="ghost" onclick="closeModal('payModal')">Cancelar</button><button class="primary" onclick="savePayment()">Salvar pagamento</button></div>
 </div></div>
 <div class="modalback" id="backupModal"><div class="modal"><div class="modalhead"><h3>Restaurar backup</h3><button class="x" onclick="closeModal('backupModal')">×</button></div><input type="file" id="backupFile" accept="application/json"><div class="modalfoot"><button class="primary" onclick="restoreData()">Restaurar</button></div></div></div>
+<div class="modalback" id="syncModal"><div class="modal syncmodal">
+ <div class="modalhead"><h3>Conectar ao telão</h3><button class="x" onclick="closeModal('syncModal')">×</button></div>
+ <p class="smallnote">Entre com o usuário administrativo criado em Supabase → Authentication → Users. Seus dados continuam salvos localmente; a primeira sincronização envia uma cópia ao banco.</p>
+ <div class="field"><label>E-mail</label><input id="syncEmail" type="email" autocomplete="username" placeholder="E-mail do administrador"></div>
+ <div class="field"><label>Senha</label><input id="syncPassword" type="password" autocomplete="current-password" placeholder="Senha do usuário do Supabase"></div>
+ <div class="smallnote" id="syncFeedback" role="status"></div>
+ <div class="modalfoot"><button class="ghost" onclick="closeModal('syncModal')">Fechar</button><button class="primary" id="syncLoginButton" onclick="loginAndUpload()">Entrar e enviar dados ao telão</button></div>
+ <p class="smallnote">Não use a senha da sua conta do painel Supabase. É necessário um usuário próprio em Authentication → Users.</p>
+</div></div>
 <input id="restoreInput" type="file" accept="application/json" class="hidden">
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL='https://prrqfyonviqbwmbracep.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_hnfxDO5RZodgexz-1Xt0tQ_oLEDui8A';
+const cloudClient=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}}):null;
+const CLOUD_ENABLED_KEY='ct_arena_cloud_sync_enabled_v1';
+let cloudSyncTimer=null;
+function syncStatus(message,state=''){const el=document.getElementById('syncStatus'),dot=document.getElementById('syncDot');if(el)el.textContent=message;if(dot)dot.className='syncdot'+(state?' '+state:'')}
+function openSyncModal(){document.getElementById('syncModal').classList.add('show');document.getElementById('syncFeedback').textContent='';}
+async function loginAndUpload(){
+ const feedback=document.getElementById('syncFeedback'),button=document.getElementById('syncLoginButton');
+ if(!cloudClient){feedback.textContent='Não foi possível carregar o serviço de conexão. Verifique a internet e recarregue o aplicativo.';return}
+ const email=document.getElementById('syncEmail').value.trim(),password=document.getElementById('syncPassword').value;
+ if(!email||!password){feedback.textContent='Informe o e-mail e a senha do usuário administrativo do Supabase.';return}
+ button.disabled=true;feedback.textContent='Conectando e enviando os dados locais...';
+ try{
+  const {data:authData,error:authError}=await cloudClient.auth.signInWithPassword({email,password});
+  if(authError)throw authError;
+  const {error}=await cloudClient.from('ct_arena_sync').upsert({id:1,data:db,updated_at:new Date().toISOString()},{onConflict:'id'});
+  if(error)throw error;
+  localStorage.setItem(CLOUD_ENABLED_KEY,'1');
+  syncStatus('Conectado • dados enviados ao telão','ok');
+  feedback.textContent='Conexão concluída. Os próximos salvamentos serão sincronizados automaticamente quando houver internet.';
+  document.getElementById('syncPassword').value='';
+  setTimeout(()=>closeModal('syncModal'),1800);
+ }catch(err){feedback.textContent='Não foi possível sincronizar: '+(err.message||'verifique o usuário e as permissões RLS.');syncStatus('Sincronização pendente','err')}
+ finally{button.disabled=false}
+}
+async function uploadCloudData(){
+ if(!cloudClient||localStorage.getItem(CLOUD_ENABLED_KEY)!=='1'||!navigator.onLine)return;
+ const {data:{session}}=await cloudClient.auth.getSession();if(!session)return;
+ const {error}=await cloudClient.from('ct_arena_sync').upsert({id:1,data:db,updated_at:new Date().toISOString()},{onConflict:'id'});
+ if(error){syncStatus('Falha na sincronização • dados locais preservados','err');console.warn('CT ARENA sync:',error.message)}else syncStatus('Sincronizado com o telão','ok');
+}
+function queueCloudSync(){if(localStorage.getItem(CLOUD_ENABLED_KEY)!=='1')return;clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>uploadCloudData().catch(e=>{syncStatus('Sincronização pendente','err');console.warn(e)}),900)}
+if(cloudClient){cloudClient.auth.getSession().then(({data})=>{if(data.session&&localStorage.getItem(CLOUD_ENABLED_KEY)==='1')syncStatus('Conectado • sincronização ativa','ok')}).catch(()=>{});}
+window.addEventListener('online',()=>{if(localStorage.getItem(CLOUD_ENABLED_KEY)==='1')uploadCloudData().catch(()=>{})});
 const KEY='ct_arena_v2_data';
 let db=load();
 let alertStarted={};
 let editingUseId=null;
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{uses:[],names:[]}}catch(e){return {uses:[],names:[]}}}
-function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));queueCloudSync()}
 function money(v){return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
 function today(){let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function timeNow(){let d=new Date();return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
